@@ -224,18 +224,18 @@ all = ["coverage (>=7.10.0)", "hypothesis (>=6.141.1)", "mypy (>=1.11.2)", "pyte
 
 [[package]]
 name = "pyvulnerabilitylookup"
-version = "4.4.0"
+version = "4.5.0"
 description = "Python CLI and module for Vulnerability Lookup"
 optional = false
-python-versions = ">=3.10"
+python-versions = ">=3.11"
 groups = ["main"]
 files = [
-    {file = "pyvulnerabilitylookup-4.4.0-py3-none-any.whl", hash = "sha256:05df55d09a1c4b81fdabcb5ef97df09534ed7286910647627ab615ee7d102ca9"},
-    {file = "pyvulnerabilitylookup-4.4.0.tar.gz", hash = "sha256:cbcba50f96758239f3ddcd930a4e8c00256c3a78c3dbc8db81d5b73b34ed06a0"},
+    {file = "pyvulnerabilitylookup-4.5.0-py3-none-any.whl", hash = "sha256:7d1f4c8d2fcb1aedbb90b794d3a9e7398e8835a5ca68f6817d656251bb87ab6c"},
+    {file = "pyvulnerabilitylookup-4.5.0.tar.gz", hash = "sha256:3777086aa452c6588447ea330967a8b71d13879504119f53f6b233c3f5a98e63"},
 ]
 
 [package.dependencies]
-requests = ">=2.33.1"
+requests = ">=2.34.2"
 
 [package.extras]
 docs = ["Sphinx (>=9.1) ; python_version >= \"3.12\""]
@@ -282,14 +282,14 @@ zstd = ["backports-zstd (>=1.0.0) ; python_version < \"3.14\""]
 
 [[package]]
 name = "valkey"
-version = "6.1.1"
+version = "6.2.0"
 description = "Python client for Valkey forked from redis-py"
 optional = false
-python-versions = ">=3.9"
+python-versions = ">=3.11"
 groups = ["main"]
 files = [
-    {file = "valkey-6.1.1-py3-none-any.whl", hash = "sha256:e2691541c6e1503b53c714ad9a35551ac9b7c0bbac93865f063dbc859a46de92"},
-    {file = "valkey-6.1.1.tar.gz", hash = "sha256:5880792990c6c2b5eb604a5ed5f98f300880b6dd92d123819b66ed54bb259731"},
+    {file = "valkey-6.2.0-py3-none-any.whl", hash = "sha256:94a12c87cd070e356b2c89e2946fa582d9f65ec2e003ab1867e987220e2beae8"},
+    {file = "valkey-6.2.0.tar.gz", hash = "sha256:7337c493ce55d7fe58ab44c93c37f56552dad75f9512e97c5808374ab5af4939"},
 ]
 
 [package.dependencies]
@@ -297,9 +297,9 @@ async-timeout = {version = ">=4.0.3", markers = "python_full_version < \"3.11.3\
 
 [package.extras]
 libvalkey = ["libvalkey (>=4.0.1)"]
-ocsp = ["cryptography (>=36.0.1)", "pyopenssl (==23.2.1)", "requests (>=2.31.0)"]
+ocsp = ["cryptography (>=36.0.1)", "pyopenssl (>=23.2.0)", "requests (>=2.31.0)"]
 
 [metadata]
 lock-version = "2.1"
-python-versions = ">=3.10,<4.0"
-content-hash = "7b4f189ad83c873d1fcc42640e22e004aab69e30ea3d40d676d652927003b538"
+python-versions = ">=3.11,<4.0"
+content-hash = "48d0d854e87a86c06f3c162bc11691bcead4ac123be408dab73aa357e575284d"
