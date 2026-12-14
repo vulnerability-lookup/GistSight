@@ -2,7 +2,9 @@ import re
 import time
 from datetime import datetime
 
-import requests  # type: ignore[import-untyped]
+import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 from pyvulnerabilitylookup import PyVulnerabilityLookup
 
 from gistsight import config
@@ -27,18 +29,53 @@ vulnerability_pattern = re.compile(
 )
 
 
+# (connect timeout, read timeout) in seconds
+REQUEST_TIMEOUT = (10, 30)
+
+
+def build_session() -> requests.Session:
+    """HTTP session that retries transient failures (dropped connections,
+    timeouts, 429 and 5xx responses) with exponential backoff."""
+    retry = Retry(
+        total=5,
+        connect=5,
+        read=5,
+        status=5,
+        backoff_factor=2,  # 0, 2, 4, 8, 16 seconds between attempts
+        status_forcelist=(429, 500, 502, 503, 504),
+        allowed_methods=frozenset({"GET"}),
+        respect_retry_after_header=True,
+        raise_on_status=False,
+    )
+    session = requests.Session()
+    adapter = HTTPAdapter(max_retries=retry)
+    session.mount("https://", adapter)
+    session.mount("http://", adapter)
+    session.headers.update({"Authorization": f"Bearer {GITHUB_TOKEN}"})
+    return session
+
+
+session = build_session()
+
+
 def parse_utc_datetime(date_str):
     """Ensure the input string is parsed into a UTC-aware datetime object."""
     return datetime.fromisoformat(date_str.replace("Z", "+00:00"))
 
 
 def fetch_public_gists():
-    headers = {"Authorization": f"Bearer {GITHUB_TOKEN}"}
     page = 1
     found_vulnerabilities = []
 
     while page <= 10:  # Fetch up to 10 pages (adjust as needed)
-        response = requests.get(GITHUB_API_URL, headers=headers, params={"page": page})
+        try:
+            response = session.get(
+                GITHUB_API_URL, params={"page": page}, timeout=REQUEST_TIMEOUT
+            )
+        except requests.exceptions.RequestException as e:
+            print(f"Error when fetching Gists page {page}: {e}")
+            log("error", f"Error in fetch_public_gists (page {page}): {e}")
+            break
         if response.status_code != 200:
             print(f"Error: {response.status_code} - {response.text}")
             log("error", f"Error in fetch_public_gists: {response.status_code}")
@@ -57,7 +94,16 @@ def fetch_public_gists():
             matched_file_names = []
             matched_file_contents = []
             for file_info in gist.get("files", {}).values():
-                file_content = requests.get(file_info["raw_url"], headers=headers).text
+                try:
+                    file_response = session.get(
+                        file_info["raw_url"], timeout=REQUEST_TIMEOUT
+                    )
+                    file_response.raise_for_status()
+                except requests.exceptions.RequestException as e:
+                    print(f"Error when fetching {file_info['raw_url']}: {e}")
+                    log("warning", f"Unable to fetch Gist file content: {e}")
+                    continue
+                file_content = file_response.text
                 file_matches = vulnerability_pattern.findall(file_content)
                 if file_matches:
                     matched_file_names.append(file_info["filename"])
@@ -137,31 +183,40 @@ def push_sighting_to_vulnerability_lookup(
 
 def main():
     while True:
-        gists = fetch_public_gists()
-        if gists:
-            for gist in gists:
-                if len(gist["vulnerabilities"]) > config.max_bulk_sighting:
-                    # we do not want Gist with plenty of vulnerabilities
-                    log("info", "Skipping Gist with too many vulnerability references.")
-                    continue
-                print(f"Gist: {gist['gist_url']}")
-                print(f"Created At: {gist['created_at'].isoformat()}")
-                print(f"Vulnerabilities: {', '.join(gist['vulnerabilities'])}")
-                print("-" * 50)
-
-                push_sighting_to_vulnerability_lookup(
-                    gist["gist_url"],
-                    gist["created_at"],
-                    gist["vulnerabilities"],
-                    gist["file_content"],
-                )
-        else:
-            print("No vulnerabilities found.")
+        try:
+            run_once()
+        except Exception as e:
+            # Never let an unexpected error kill the daemon.
+            print(f"Unexpected error during run: {e}")
+            log("error", f"Unexpected error during run: {e}")
 
         # Wait for 10 seconds before the next execution
         heartbeat()
         print("Waiting 10 seconds before next run…")
         time.sleep(10)
+
+
+def run_once():
+    gists = fetch_public_gists()
+    if gists:
+        for gist in gists:
+            if len(gist["vulnerabilities"]) > config.max_bulk_sighting:
+                # we do not want Gist with plenty of vulnerabilities
+                log("info", "Skipping Gist with too many vulnerability references.")
+                continue
+            print(f"Gist: {gist['gist_url']}")
+            print(f"Created At: {gist['created_at'].isoformat()}")
+            print(f"Vulnerabilities: {', '.join(gist['vulnerabilities'])}")
+            print("-" * 50)
+
+            push_sighting_to_vulnerability_lookup(
+                gist["gist_url"],
+                gist["created_at"],
+                gist["vulnerabilities"],
+                gist["file_content"],
+            )
+    else:
+        print("No vulnerabilities found.")
 
 
 if __name__ == "__main__":
